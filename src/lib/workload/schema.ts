@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod/mini";
 import { MODELS } from "../pricing/models";
 import { QUALITY_NEEDS, TASK_TYPES, type WorkloadLine } from "../engine/types";
 
@@ -16,24 +16,24 @@ export const LIMITS = {
   maxLabelLength: 60,
 } as const;
 
-const share = z.number().min(0).max(1);
+const share = z.number().check(z.gte(0), z.lte(1));
 
 export const workloadLineSchema = z.object({
-  id: z.string().min(1).max(40),
-  label: z.string().trim().max(LIMITS.maxLabelLength),
-  modelId: z.string().refine((id) => MODEL_IDS.has(id), { message: "Pick a model from the list" }),
-  requestsPerMonth: z.number().int().min(1).max(LIMITS.maxRequestsPerMonth),
-  inputTokens: z.number().int().min(1).max(LIMITS.maxTokensPerRequest),
-  outputTokens: z.number().int().min(1).max(LIMITS.maxTokensPerRequest),
+  id: z.string().check(z.minLength(1), z.maxLength(40)),
+  label: z.string().check(z.maxLength(LIMITS.maxLabelLength)),
+  modelId: z.string().check(z.refine((id) => MODEL_IDS.has(id), { message: "Pick a model from the list" })),
+  requestsPerMonth: z.int().check(z.gte(1), z.lte(LIMITS.maxRequestsPerMonth)),
+  inputTokens: z.int().check(z.gte(1), z.lte(LIMITS.maxTokensPerRequest)),
+  outputTokens: z.int().check(z.gte(1), z.lte(LIMITS.maxTokensPerRequest)),
   taskType: z.enum(TASK_TYPES),
   quality: z.enum(QUALITY_NEEDS),
   cachedPrefixShare: share,
   batchableShare: share,
   alreadyCaching: z.boolean(),
   alreadyBatching: z.boolean(),
-}) satisfies z.ZodType<WorkloadLine>;
+}) satisfies z.ZodMiniType<WorkloadLine>;
 
-export const workloadSchema = z.array(workloadLineSchema).min(1).max(LIMITS.maxLines);
+export const workloadSchema = z.array(workloadLineSchema).check(z.minLength(1), z.maxLength(LIMITS.maxLines));
 
 export type ParseResult = { ok: true; lines: WorkloadLine[] } | { ok: false; errors: string[] };
 
