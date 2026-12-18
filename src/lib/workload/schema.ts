@@ -59,7 +59,7 @@ export function newLine(overrides: Partial<WorkloadLine> = {}): WorkloadLine {
     label: "",
     modelId: "gpt-6.3-astra",
     requestsPerMonth: 50_000,
-    inputTokens: 2000,
+    inputTokens: 3000,
     outputTokens: 400,
     taskType: "chat",
     quality: "good",
