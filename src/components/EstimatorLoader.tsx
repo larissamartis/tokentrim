@@ -1,13 +1,13 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 function Skeleton() {
   return (
     <div aria-busy="true" aria-label="Loading the estimator" className="space-y-4">
-      <div className="h-[34rem] animate-pulse rounded-2xl border border-line bg-white" />
-      <div className="ml-auto h-12 w-56 animate-pulse rounded-xl bg-line" />
+      <div className="h-[34rem] rounded-2xl border border-line bg-white" />
+      <div className="ml-auto h-12 w-56 rounded-xl bg-line" />
     </div>
   );
 }
@@ -18,22 +18,36 @@ function Skeleton() {
  */
 const Estimator = dynamic(() => import("./Estimator").then((m) => m.Estimator), { ssr: false, loading: Skeleton });
 
+const INTERACTIONS = ["pointerdown", "keydown", "touchstart", "wheel", "scroll"] as const;
+
 /**
- * Mount the estimator once the browser is idle after first paint, so loading the
- * form and price table doesn't compete with the hero for the main thread.
+ * Build the form when the visitor heads towards it: when it scrolls into view, or on
+ * their first interaction with the page. Rendering it costs a few hundred ms of main
+ * thread on a mid-range phone, so we keep that out of the first paint.
  */
 export function EstimatorLoader() {
   const [ready, setReady] = useState(false);
+  const sentinel = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    if (ready) return;
     const start = () => setReady(true);
-    if ("requestIdleCallback" in window) {
-      const id = window.requestIdleCallback(start, { timeout: 1500 });
-      return () => window.cancelIdleCallback(id);
-    }
-    const id = setTimeout(start, 200);
-    return () => clearTimeout(id);
-  }, []);
+    const observer = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && start());
+    if (sentinel.current) observer.observe(sentinel.current);
+    for (const type of INTERACTIONS) window.addEventListener(type, start, { once: true, passive: true });
+    if (window.location.hash === "#estimate") start();
+    return () => {
+      observer.disconnect();
+      for (const type of INTERACTIONS) window.removeEventListener(type, start);
+    };
+  }, [ready]);
 
-  return ready ? <Estimator /> : <Skeleton />;
+  if (ready) return <Estimator />;
+  return (
+    <div className="relative">
+      {/* Sits a little way into the placeholder, so a sliver of it peeking above the fold doesn't count. */}
+      <div ref={sentinel} aria-hidden className="absolute inset-x-0 top-48 h-px" />
+      <Skeleton />
+    </div>
+  );
 }
