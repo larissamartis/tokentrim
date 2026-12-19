@@ -1,0 +1,72 @@
+import { INTAKE_SYSTEM_PROMPT, buildIntakeUserMessage } from "./prompt";
+import { INTAKE_JSON_SCHEMA } from "./schema";
+
+/**
+ * Calls Gemini through the Interactions API (Google's recommended endpoint as of Dec 2026)
+ * with a JSON schema as the required response format. Plain fetch, no SDK.
+ * Docs: https://aistudio.google.com/docs/interactions, https://aistudio.google.com/docs/structured-output
+ */
+
+const ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/interactions";
+export const DEFAULT_INTAKE_MODEL = "gemini-3.8-flash";
+export const MAX_OUTPUT_TOKENS = 2000;
+export const TIMEOUT_MS = 15_000;
+
+export class IntakeCallError extends Error {
+  constructor(
+    public readonly kind: "timeout" | "rate_limited" | "upstream" | "empty",
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+export function buildInteractionRequest(description: string, model: string) {
+  return {
+    model,
+    // The system prompt and the user's text go in one input, with the user's part fenced
+    // and labelled as data, so instructions hidden in a description aren't followed.
+    input: `${INTAKE_SYSTEM_PROMPT}\n\n${buildIntakeUserMessage(description)}`,
+    generation_config: { max_output_tokens: MAX_OUTPUT_TOKENS },
+    response_format: { type: "text", mime_type: "application/json", schema: INTAKE_JSON_SCHEMA },
+  };
+}
+
+interface InteractionResponse {
+  steps?: { type?: string; content?: { type?: string; text?: string }[] }[];
+}
+
+/** Pull the model's text out of an Interactions response. Returns null if there isn't any. */
+export function extractInteractionText(body: unknown): string | null {
+  const steps = (body as InteractionResponse | null)?.steps;
+  if (!Array.isArray(steps)) return null;
+  for (let i = steps.length - 1; i >= 0; i--) {
+    const step = steps[i];
+    if (step?.type !== "model_output" || !Array.isArray(step.content)) continue;
+    const text = step.content.find((c) => c?.type === "text" && typeof c.text === "string")?.text;
+    if (text) return text;
+  }
+  return null;
+}
+
+export async function callGeminiIntake(description: string, apiKey: string, model = DEFAULT_INTAKE_MODEL): Promise<string> {
+  let res: Response;
+  try {
+    res = await fetch(ENDPOINT, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-goog-api-key": apiKey },
+      body: JSON.stringify(buildInteractionRequest(description, model)),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+  } catch (err) {
+    const timedOut = err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError");
+    throw new IntakeCallError(timedOut ? "timeout" : "upstream", timedOut ? "Gemini took too long to respond." : "Couldn't reach Gemini.");
+  }
+
+  if (res.status === 429) throw new IntakeCallError("rate_limited", "Gemini's rate limit was hit.");
+  if (!res.ok) throw new IntakeCallError("upstream", `Gemini returned HTTP ${res.status}.`);
+
+  const text = extractInteractionText(await res.json().catch(() => null));
+  if (!text) throw new IntakeCallError("empty", "Gemini returned no text.");
+  return text;
+}
