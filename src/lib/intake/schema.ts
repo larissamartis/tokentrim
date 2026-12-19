@@ -1,5 +1,5 @@
 import * as z from "zod/mini";
-import { QUALITY_NEEDS, TASK_TYPES, type WorkloadLine } from "../engine/types";
+import type { WorkloadLine } from "../engine/types";
 import { MODELS } from "../pricing/models";
 import { LIMITS, newLine, workloadLineSchema } from "../workload/schema";
 
@@ -24,29 +24,33 @@ export type InferableField = (typeof INFERABLE_FIELDS)[number];
 
 const MODEL_IDS = MODELS.map((m) => m.id) as [string, ...string[]];
 
-/** JSON Schema sent to the model as its required output format. */
+/**
+ * JSON Schema sent to the model as its required output format.
+ * Kept deliberately loose: Gemini rejects schemas with too many constrained states
+ * ("too many states for serving"). Only the model id is an enum, because a wrong id is
+ * the one mistake we can't recover from. Ranges, limits and the inferred-field names
+ * are enforced by zod below, which is the real gate.
+ */
 export const INTAKE_JSON_SCHEMA = {
   type: "object",
   properties: {
     lines: {
       type: "array",
-      minItems: 1,
-      maxItems: LIMITS.maxLines,
       items: {
         type: "object",
         properties: {
-          label: { type: "string", description: "Short name for this workload, max 60 characters" },
+          label: { type: "string" },
           modelId: { type: "string", enum: MODEL_IDS },
-          requestsPerMonth: { type: "integer", minimum: 1 },
-          inputTokens: { type: "integer", minimum: 1 },
-          outputTokens: { type: "integer", minimum: 1 },
-          taskType: { type: "string", enum: [...TASK_TYPES] },
-          quality: { type: "string", enum: [...QUALITY_NEEDS] },
-          cachedPrefixShare: { type: "number", minimum: 0, maximum: 1 },
-          batchableShare: { type: "number", minimum: 0, maximum: 1 },
+          requestsPerMonth: { type: "integer" },
+          inputTokens: { type: "integer" },
+          outputTokens: { type: "integer" },
+          taskType: { type: "string" },
+          quality: { type: "string" },
+          cachedPrefixShare: { type: "number" },
+          batchableShare: { type: "number" },
           alreadyCaching: { type: "boolean" },
           alreadyBatching: { type: "boolean" },
-          inferred: { type: "array", items: { type: "string", enum: [...INFERABLE_FIELDS] } },
+          inferred: { type: "array", items: { type: "string" } },
         },
         required: [
           "label",
@@ -72,7 +76,8 @@ const intakeLineSchema = z.object({
   ...workloadLineSchema.shape,
   id: z.optional(z.string()),
   label: z.string(),
-  inferred: z.array(z.enum(INFERABLE_FIELDS)),
+  // Unknown names are dropped rather than failing the whole answer: it is only a hint.
+  inferred: z.array(z.string()),
 });
 
 const intakeResponseSchema = z.object({
@@ -109,7 +114,7 @@ export function parseIntakeResponse(raw: string): IntakeResult {
     ok: true,
     lines: parsed.data.lines.map(({ inferred, id: _ignored, ...fields }) => ({
       line: newLine({ ...fields, label: fields.label.slice(0, LIMITS.maxLabelLength) }),
-      inferred: [...new Set(inferred)],
+      inferred: [...new Set(inferred)].filter((f): f is InferableField => (INFERABLE_FIELDS as readonly string[]).includes(f)),
     })),
   };
 }

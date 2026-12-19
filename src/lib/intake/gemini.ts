@@ -16,7 +16,8 @@ export const DEFAULT_INTAKE_MODEL = "gemini-3.8-flash";
  */
 export const FALLBACK_INTAKE_MODEL = "gemini-3.5-flash-lite";
 export const MAX_OUTPUT_TOKENS = 2000;
-export const TIMEOUT_MS = 12_000;
+/** The main model gets longer; the fallback is faster and only runs if the first fails. */
+export const TIMEOUT_MS = { first: 20_000, fallback: 10_000 };
 
 export class IntakeCallError extends Error {
   constructor(
@@ -57,14 +58,14 @@ export function extractInteractionText(body: unknown): string | null {
   return null;
 }
 
-async function callModel(description: string, apiKey: string, model: string): Promise<string> {
+async function callModel(description: string, apiKey: string, model: string, timeoutMs: number): Promise<string> {
   let res: Response;
   try {
     res = await fetch(ENDPOINT, {
       method: "POST",
       headers: { "content-type": "application/json", "x-goog-api-key": apiKey },
       body: JSON.stringify(buildInteractionRequest(description, model)),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
     });
   } catch (err) {
     const timedOut = err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError");
@@ -86,9 +87,9 @@ async function callModel(description: string, apiKey: string, model: string): Pr
 /** Calls each model in turn until one answers. Throws the last error if none do. */
 export async function callGeminiIntake(description: string, apiKey: string, models: readonly string[] = [DEFAULT_INTAKE_MODEL, FALLBACK_INTAKE_MODEL]): Promise<string> {
   let lastError: unknown;
-  for (const model of models) {
+  for (const [i, model] of models.entries()) {
     try {
-      return await callModel(description, apiKey, model);
+      return await callModel(description, apiKey, model, i === 0 ? TIMEOUT_MS.first : TIMEOUT_MS.fallback);
     } catch (err) {
       lastError = err;
       if (!(err instanceof IntakeCallError && err.retryable)) throw err;

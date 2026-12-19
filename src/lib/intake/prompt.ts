@@ -28,6 +28,8 @@ Rules:
 8. alreadyCaching / alreadyBatching: true only if the user says they already use prompt caching / batch pricing.
 9. inferred: list every field you estimated rather than read from the description. Be honest; the user reviews these.
 10. label: a short name in the user's words, max 60 characters.
+11. Return at most 10 lines. Numbers must be positive; shares are between 0 and 1.
+    inferred may only contain: modelId, requestsPerMonth, inputTokens, outputTokens, taskType, quality, cachedPrefixShare, batchableShare.
 
 Never invent extra workloads. Never estimate prices or recommend a model. Output JSON only.
 

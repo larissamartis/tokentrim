@@ -50,6 +50,15 @@ describe("parseIntakeResponse", () => {
     expect(parseIntakeResponse(JSON.stringify({ lines: [missing] })).ok).toBe(false);
   });
 
+  it("drops unknown names from the inferred list instead of rejecting the answer", () => {
+    const r = parseIntakeResponse(JSON.stringify({ lines: [{ ...goodLine, inferred: ["inputTokens", "price", "inputTokens"] }] }));
+    expect(r.ok && r.lines[0].inferred).toEqual(["inputTokens"]);
+  });
+
+  it("still rejects a task type outside our list, since the schema sent to the model no longer enforces it", () => {
+    expect(parseIntakeResponse(JSON.stringify({ lines: [{ ...goodLine, taskType: "translation" }] })).ok).toBe(false);
+  });
+
   it("rejects an empty list of lines", () => {
     expect(parseIntakeResponse(JSON.stringify({ lines: [] })).ok).toBe(false);
   });
