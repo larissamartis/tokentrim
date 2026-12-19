@@ -31,10 +31,9 @@ export default async function Image({ params }: { params: Promise<{ id: string }
         {r ? (
           <div style={{ display: "flex", flexDirection: "column" }}>
             <div style={{ fontSize: 40, color: "#5b6478" }}>This team could save</div>
-            <div style={{ fontSize: 132, fontWeight: 800, letterSpacing: -4, color: BRAND }}>{usd(r.annualSavings)}/yr</div>
-            <div style={{ fontSize: 40 }}>
-              on LLM API costs: {usd(r.currentMonthly)} → {usd(r.optimisedMonthly)} a month ({reduction}% less)
-            </div>
+            {/* The image renderer needs one text node per element, so build each line as a single string. */}
+            <div style={{ fontSize: 132, fontWeight: 800, letterSpacing: -4, color: BRAND }}>{`${usd(r.annualSavings)}/yr`}</div>
+            <div style={{ fontSize: 40 }}>{`on LLM API costs: ${usd(r.currentMonthly)} to ${usd(r.optimisedMonthly)} a month (${reduction}% less)`}</div>
           </div>
         ) : (
           <div style={{ fontSize: 72, fontWeight: 800 }}>Are you overpaying for your LLM API?</div>
