@@ -64,7 +64,11 @@ export async function callGeminiIntake(description: string, apiKey: string, mode
   }
 
   if (res.status === 429) throw new IntakeCallError("rate_limited", "Gemini's rate limit was hit.");
-  if (!res.ok) throw new IntakeCallError("upstream", `Gemini returned HTTP ${res.status}.`);
+  if (!res.ok) {
+    // Google's error bodies hold a code and message, never the key, so they're safe to log.
+    const detail = (await res.text().catch(() => "")).slice(0, 300);
+    throw new IntakeCallError("upstream", `Gemini returned HTTP ${res.status}: ${detail}`);
+  }
 
   const text = extractInteractionText(await res.json().catch(() => null));
   if (!text) throw new IntakeCallError("empty", "Gemini returned no text.");

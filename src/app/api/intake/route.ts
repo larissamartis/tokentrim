@@ -36,7 +36,7 @@ export async function POST(request: Request) {
   } catch (err) {
     if (err instanceof IntakeCallError) {
       console.error("intake call failed", err.kind, err.message);
-      return fail(err.kind === "timeout" ? "timeout" : "upstream", err.kind === "timeout" ? 504 : 502);
+      return fail(err.kind === "timeout" ? "timeout" : "upstream", err.kind === "timeout" ? 504 : 502, err.message);
     }
     throw err;
   }
