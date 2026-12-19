@@ -83,3 +83,12 @@ $$;
 
 revoke execute on function hit_rate_limit(text, integer, integer) from public, anon, authenticated;
 revoke execute on function reserve_llm_spend(numeric, numeric) from public, anon, authenticated;
+
+-- Newer Supabase projects don't always grant the API roles access to tables created
+-- in SQL, so grant the server role exactly what it needs, explicitly.
+grant usage on schema public to service_role;
+grant select, insert, update on reports, leads, rate_limits, llm_spend to service_role;
+grant usage on all sequences in schema public to service_role;
+grant execute on function hit_rate_limit(text, integer, integer) to service_role;
+grant execute on function reserve_llm_spend(numeric, numeric) to service_role;
+notify pgrst, 'reload schema';

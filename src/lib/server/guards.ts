@@ -44,7 +44,10 @@ async function hit(key: string, limit: number, windowSeconds: number): Promise<b
   if (db) {
     const { data, error } = await db.rpc("hit_rate_limit", { p_key: key, p_limit: limit, p_window_seconds: windowSeconds });
     // If the limiter itself fails, refuse rather than run unprotected.
-    if (error) return false;
+    if (error) {
+      console.error("rate limiter failed", error.code, error.message);
+      return false;
+    }
     return data === true;
   }
   const now = Date.now();
@@ -74,6 +77,9 @@ export async function reserveLlmSpend(usd: number): Promise<"ok" | "cap_reached"
   const db = getSupabase();
   if (!db) return "no_database";
   const { data, error } = await db.rpc("reserve_llm_spend", { p_usd: usd, p_cap: dailyCapUsd() });
-  if (error) return "cap_reached";
+  if (error) {
+    console.error("spend reservation failed", error.code, error.message);
+    return "cap_reached";
+  }
   return data === true ? "ok" : "cap_reached";
 }
