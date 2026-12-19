@@ -8,16 +8,17 @@ import { INTAKE_JSON_SCHEMA } from "./schema";
  */
 
 const ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/interactions";
-export const DEFAULT_INTAKE_MODEL = "gemini-3.8-flash";
 /**
- * Tried in order when the one before is overloaded (5xx), rate-limited or slow.
- * Flash-Lite is smaller and less busy on the free tier; the zod check catches it if
- * its output is worse. Both calls together stay inside the spend reserved per request.
+ * Flash-Lite goes first: in live tests on the free tier, gemini-3.8-flash often returned
+ * 503 "high demand" or took over 20s, while Flash-Lite answered this extraction task
+ * correctly. Flash is the fallback when Flash-Lite is overloaded, rate-limited or slow.
+ * The zod check gates both. Both calls together stay inside the per-request spend reserve.
  */
-export const FALLBACK_INTAKE_MODEL = "gemini-3.5-flash-lite";
+export const DEFAULT_INTAKE_MODEL = "gemini-3.5-flash-lite";
+export const FALLBACK_INTAKE_MODEL = "gemini-3.8-flash";
 export const MAX_OUTPUT_TOKENS = 2000;
-/** The main model gets longer; the fallback is faster and only runs if the first fails. */
-export const TIMEOUT_MS = { first: 20_000, fallback: 10_000 };
+/** Short wait on the fast model; the larger fallback gets longer. Total stays under 30s. */
+export const TIMEOUT_MS = { first: 12_000, fallback: 18_000 };
 
 export class IntakeCallError extends Error {
   constructor(
