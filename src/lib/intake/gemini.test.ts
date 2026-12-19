@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { buildInteractionRequest, extractInteractionText } from "./gemini";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { buildInteractionRequest, callGeminiIntake, extractInteractionText } from "./gemini";
 
 describe("Gemini request and response handling", () => {
   it("fences the user's description as data and asks for schema-shaped JSON", () => {
@@ -26,5 +26,24 @@ describe("Gemini request and response handling", () => {
     expect(extractInteractionText(null)).toBeNull();
     expect(extractInteractionText({ steps: "nope" })).toBeNull();
     expect(extractInteractionText({ steps: [{ type: "model_output", content: [{ type: "image" }] }] })).toBeNull();
+  });
+});
+
+describe("callGeminiIntake fallback", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const ok = (text: string) => new Response(JSON.stringify({ steps: [{ type: "model_output", content: [{ type: "text", text }] }] }), { status: 200 });
+
+  it("tries the next model when the first is overloaded", async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(new Response("busy", { status: 503 })).mockResolvedValueOnce(ok('{"lines":[]}'));
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(callGeminiIntake("x", "key", ["a", "b"])).resolves.toBe('{"lines":[]}');
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body).model).toBe("b");
+  });
+
+  it("does not retry a bad request, which another model wouldn't fix", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response("bad", { status: 400 }));
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(callGeminiIntake("x", "key", ["a", "b"])).rejects.toMatchObject({ kind: "upstream" });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });

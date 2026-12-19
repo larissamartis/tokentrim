@@ -19,7 +19,8 @@ export const LIMITS = {
  * Worst-case cost of one intake call, reserved against the daily cap before calling.
  * ~2,500 input tokens (prompt + 2,000-char description) and 2,000 output tokens
  * (our cap, thinking included) at Gemini 3.8 Flash's 2027 price of $1.50 / $7.50 per 1M
- * ≈ $0.019. We reserve $0.03 to leave headroom.
+ * ≈ $0.019. If it's overloaded we retry once on Flash-Lite ($0.30 / $2.50) ≈ $0.006,
+ * so the worst case is ≈ $0.025. We reserve $0.03.
  */
 export const INTAKE_RESERVE_USD = 0.03;
 

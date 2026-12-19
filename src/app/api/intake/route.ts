@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { DEFAULT_INTAKE_MODEL, IntakeCallError, callGeminiIntake } from "@/lib/intake/gemini";
+import { DEFAULT_INTAKE_MODEL, FALLBACK_INTAKE_MODEL, IntakeCallError, callGeminiIntake } from "@/lib/intake/gemini";
 import { MAX_DESCRIPTION_CHARS, parseIntakeResponse } from "@/lib/intake/schema";
 import { INTAKE_RESERVE_USD, reserveLlmSpend, withinRateLimit } from "@/lib/server/guards";
 
@@ -32,7 +32,7 @@ export async function POST(request: Request) {
 
   let raw: string;
   try {
-    raw = await callGeminiIntake(description, apiKey, process.env.GEMINI_MODEL || DEFAULT_INTAKE_MODEL);
+    raw = await callGeminiIntake(description, apiKey, [process.env.GEMINI_MODEL || DEFAULT_INTAKE_MODEL, FALLBACK_INTAKE_MODEL]);
   } catch (err) {
     if (err instanceof IntakeCallError) {
       console.error("intake call failed", err.kind, err.message);

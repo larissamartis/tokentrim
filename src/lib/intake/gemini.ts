@@ -9,13 +9,21 @@ import { INTAKE_JSON_SCHEMA } from "./schema";
 
 const ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/interactions";
 export const DEFAULT_INTAKE_MODEL = "gemini-3.8-flash";
+/**
+ * Tried in order when the one before is overloaded (5xx), rate-limited or slow.
+ * Flash-Lite is smaller and less busy on the free tier; the zod check catches it if
+ * its output is worse. Both calls together stay inside the spend reserved per request.
+ */
+export const FALLBACK_INTAKE_MODEL = "gemini-3.5-flash-lite";
 export const MAX_OUTPUT_TOKENS = 2000;
-export const TIMEOUT_MS = 15_000;
+export const TIMEOUT_MS = 12_000;
 
 export class IntakeCallError extends Error {
   constructor(
     public readonly kind: "timeout" | "rate_limited" | "upstream" | "empty",
     message: string,
+    /** True when another model might succeed: overload, rate limit, timeout. */
+    public readonly retryable = false,
   ) {
     super(message);
   }
@@ -49,7 +57,7 @@ export function extractInteractionText(body: unknown): string | null {
   return null;
 }
 
-export async function callGeminiIntake(description: string, apiKey: string, model = DEFAULT_INTAKE_MODEL): Promise<string> {
+async function callModel(description: string, apiKey: string, model: string): Promise<string> {
   let res: Response;
   try {
     res = await fetch(ENDPOINT, {
@@ -60,17 +68,32 @@ export async function callGeminiIntake(description: string, apiKey: string, mode
     });
   } catch (err) {
     const timedOut = err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError");
-    throw new IntakeCallError(timedOut ? "timeout" : "upstream", timedOut ? "Gemini took too long to respond." : "Couldn't reach Gemini.");
+    throw new IntakeCallError(timedOut ? "timeout" : "upstream", timedOut ? `${model} took too long to respond.` : "Couldn't reach Gemini.", true);
   }
 
-  if (res.status === 429) throw new IntakeCallError("rate_limited", "Gemini's rate limit was hit.");
+  if (res.status === 429) throw new IntakeCallError("rate_limited", `${model}: rate limit hit.`, true);
   if (!res.ok) {
     // Google's error bodies hold a code and message, never the key, so they're safe to log.
     const detail = (await res.text().catch(() => "")).slice(0, 300);
-    throw new IntakeCallError("upstream", `Gemini returned HTTP ${res.status}: ${detail}`);
+    throw new IntakeCallError("upstream", `${model} returned HTTP ${res.status}: ${detail}`, res.status >= 500);
   }
 
   const text = extractInteractionText(await res.json().catch(() => null));
   if (!text) throw new IntakeCallError("empty", "Gemini returned no text.");
   return text;
+}
+
+/** Calls each model in turn until one answers. Throws the last error if none do. */
+export async function callGeminiIntake(description: string, apiKey: string, models: readonly string[] = [DEFAULT_INTAKE_MODEL, FALLBACK_INTAKE_MODEL]): Promise<string> {
+  let lastError: unknown;
+  for (const model of models) {
+    try {
+      return await callModel(description, apiKey, model);
+    } catch (err) {
+      lastError = err;
+      if (!(err instanceof IntakeCallError && err.retryable)) throw err;
+      console.warn("intake model unavailable, trying next", err.message);
+    }
+  }
+  throw lastError;
 }
