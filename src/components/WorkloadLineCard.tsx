@@ -5,6 +5,7 @@ import { QUALITY_NEEDS, TASK_TYPES, type WorkloadLine } from "@/lib/engine/types
 import { PROVIDER_LABEL, QUALITY_LABEL, TASK_LABEL } from "@/lib/labels";
 import { MODELS } from "@/lib/pricing/models";
 import type { Provider } from "@/lib/pricing/types";
+import type { InferableField } from "@/lib/intake/schema";
 import { Field, NumberField, PercentSlider, inputClass } from "./fields";
 
 const PROVIDERS = Object.keys(PROVIDER_LABEL) as Provider[];
@@ -16,15 +17,33 @@ interface Props {
   errors: Partial<Record<keyof WorkloadLine, string>>;
   onChange: (patch: Partial<WorkloadLine>) => void;
   onRemove: () => void;
+  /** Fields the AI estimated rather than read from the description. Cleared as the user edits them. */
+  inferred?: readonly InferableField[];
 }
 
-export function WorkloadLineCard({ line, index, canRemove, errors, onChange, onRemove }: Props) {
+const INFERRED_LABEL: Record<InferableField, string> = {
+  modelId: "model",
+  requestsPerMonth: "requests per month",
+  inputTokens: "input tokens",
+  outputTokens: "output tokens",
+  taskType: "what it does",
+  quality: "quality",
+  cachedPrefixShare: "repeated part of each prompt",
+  batchableShare: "requests that can wait",
+};
+
+export function WorkloadLineCard({ line, index, canRemove, errors, onChange, onRemove, inferred = [] }: Props) {
   const id = useId();
   const title = line.label.trim() || `Workload ${index + 1}`;
 
   return (
     <fieldset className="rounded-2xl border border-line bg-white p-5 shadow-xs sm:p-6">
       <legend className="sr-only">{title}</legend>
+      {inferred.length > 0 ? (
+        <p className="mb-4 rounded-lg border border-accent/40 bg-accent-soft px-3 py-2 text-sm text-accent-ink">
+          <span className="font-semibold">AI estimated:</span> {inferred.map((f) => INFERRED_LABEL[f]).join(", ")}. Check these against your real numbers.
+        </p>
+      ) : null}
       <div className="mb-5 flex items-start justify-between gap-3">
         <div className="flex items-center gap-3">
           <span className="flex size-7 items-center justify-center rounded-full bg-brand-soft font-mono text-xs font-semibold text-brand-ink">{index + 1}</span>

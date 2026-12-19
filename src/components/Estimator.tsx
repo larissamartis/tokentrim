@@ -6,7 +6,10 @@ import { optimiseWorkload } from "@/lib/engine/engine";
 import type { WorkloadLine } from "@/lib/engine/types";
 import { MODELS } from "@/lib/pricing/models";
 import { TIERS } from "@/lib/tiers/tiers";
+import type { InferableField } from "@/lib/intake/schema";
 import { LIMITS, newLine, workloadLineSchema } from "@/lib/workload/schema";
+import { PlainEnglishIntake } from "./PlainEnglishIntake";
+import { ShareAndFollowUp } from "./ShareAndFollowUp";
 import { Results } from "./results/Results";
 import { WorkloadLineCard } from "./WorkloadLineCard";
 
@@ -28,6 +31,8 @@ function validate(line: WorkloadLine): LineErrors {
 export function Estimator() {
   const [lines, setLines] = usePersistentWorkload();
   const [showResults, setShowResults] = useState(false);
+  // Which fields on each line the AI guessed. Editing a field clears its marker.
+  const [inferred, setInferred] = useState<Record<string, InferableField[]>>({});
   const resultsRef = useRef<HTMLDivElement>(null);
 
   const errors = useMemo(() => lines.map(validate), [lines]);
@@ -35,10 +40,20 @@ export function Estimator() {
   // The engine is pure and fast, so once results are open they update live as you edit.
   const result = useMemo(() => (allValid ? optimiseWorkload(lines, ENGINE) : null), [lines, allValid]);
 
-  const update = (id: string, patch: Partial<WorkloadLine>) => setLines((prev) => prev.map((l) => (l.id === id ? { ...l, ...patch } : l)));
+  const update = (id: string, patch: Partial<WorkloadLine>) => {
+    setLines((prev) => prev.map((l) => (l.id === id ? { ...l, ...patch } : l)));
+    setInferred((prev) => (prev[id] ? { ...prev, [id]: prev[id].filter((f) => !(f in patch)) } : prev));
+  };
 
   return (
     <div className="space-y-10">
+      <PlainEnglishIntake
+        onApply={(found) => {
+          setLines(found.map((f) => f.line));
+          setInferred(Object.fromEntries(found.map((f) => [f.line.id, f.inferred])));
+          setShowResults(false);
+        }}
+      />
       <form
         className="space-y-4"
         aria-label="Describe your LLM workload"
@@ -56,6 +71,7 @@ export function Estimator() {
             index={i}
             canRemove={lines.length > 1}
             errors={errors[i]}
+            inferred={inferred[line.id]}
             onChange={(patch) => update(line.id, patch)}
             onRemove={() => setLines((prev) => prev.filter((l) => l.id !== line.id))}
           />
@@ -82,7 +98,12 @@ export function Estimator() {
       </form>
 
       <div ref={resultsRef} className="scroll-mt-6" aria-live="polite">
-        {showResults && result ? <Results result={result} /> : null}
+        {showResults && result ? (
+          <div className="space-y-6">
+            <Results result={result} />
+            <ShareAndFollowUp lines={lines} result={result} />
+          </div>
+        ) : null}
       </div>
     </div>
   );
