@@ -3,7 +3,7 @@
 **Find out what your LLM API bill should cost.** Describe your workloads (in a form or in plain English) and TokenTrim shows which cheaper models, prompt caching and batch pricing would cut your bill, line by line, with a public source for every price. Free, no sign-up, built for Meterline as a lead magnet.
 
 **Live:** https://tokentrim-cyan.vercel.app
-**Demo video:** _link added on 21 Dec_
+**Demo video (5 min):** https://www.loom.com/share/c65e3e7c1f8b4044b03e08d54a85389c
 
 ![Landing page](docs/screenshots/hero.png)
 
