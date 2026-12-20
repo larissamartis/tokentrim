@@ -69,7 +69,7 @@ To enable saving, sharing and the AI box, create a free Supabase project, run [`
 
 ## Quality checks
 
-- **Google PageSpeed Insights (mobile):** Performance 100, Accessibility 100, Best Practices 100, SEO 100 ([report](https://pagespeed.web.dev/analysis/https-tokentrim-cyan-vercel-app/qqrciz1hs7fw2b99hcpmu3?form_factor=mobile)).
+- **Google PageSpeed Insights (mobile):** Performance 100, Accessibility 100, Best Practices 100, SEO 100 ([report](https://pagespeed.web.dev/analysis/https-tokentrim-cyan-vercel-app/mw8k71lekcuxqs985d9tyl?form_factor=mobile), run 20 Dec 2026 after all features were live).
 - **CI:** lint, type-check and tests on every push (GitHub Actions).
 
 ## Docs
