@@ -46,6 +46,13 @@ npm run build
 
 To enable saving, sharing and the AI box, create a free Supabase project, run [`supabase/migrations/0001_init.sql`](supabase/migrations/0001_init.sql) in its SQL editor, and fill in the variables below.
 
+### Deploy
+
+1. Push the repo to GitHub, then in Vercel choose **Add New → Project** and import it. The defaults (framework Next.js, `npm run build`) work as they are.
+2. Create a free Supabase project and run [`supabase/migrations/0001_init.sql`](supabase/migrations/0001_init.sql) in its SQL editor.
+3. In Vercel, open **Settings → Environment Variables** and add the variables below.
+4. Redeploy. Every push to `main` then deploys automatically.
+
 ## Environment variables
 
 | Variable | Needed for | Notes |
