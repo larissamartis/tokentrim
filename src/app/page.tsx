@@ -1,4 +1,5 @@
 import { EstimatorLoader } from "@/components/EstimatorLoader";
+import { Faq } from "@/components/Faq";
 import { Logo, REPO, SiteFooter } from "@/components/site";
 import { MODELS } from "@/lib/pricing/models";
 
@@ -60,6 +61,7 @@ export default function Home() {
             ))}
           </ol>
         </section>
+        <Faq />
       </main>
 
       <SiteFooter />
