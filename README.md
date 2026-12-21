@@ -88,6 +88,7 @@ To enable saving, sharing and the AI box, create a free Supabase project, run [`
 | [MODEL_TIERS.md](MODEL_TIERS.md) | How models are tiered per task, with benchmark sources |
 | [PROMPTS.md](PROMPTS.md) | The intake prompt, validation and what failed in testing |
 | [TESTS.md](TESTS.md) | All 50 tests and what each protects |
+| [DEVLOG.md](DEVLOG.md) | Commit-by-commit technical log and notable fixes |
 | [CUSTOMER_CONVERSATIONS.md](CUSTOMER_CONVERSATIONS.md) | Five conversations with people who use LLM APIs |
 | [BUILD_LOG.md](BUILD_LOG.md) | Day-by-day log |
 
