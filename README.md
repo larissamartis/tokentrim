@@ -83,7 +83,7 @@ To enable saving, sharing and the AI box, create a free Supabase project, run [`
 
 | File | What's in it |
 |---|---|
-| [ARCHITECTURE.md](ARCHITECTURE.md) | Diagram, data flow, stack choices, cost and latency limits, scaling to 10k users a day |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Diagram, data flow, stack choices, cost and latency limits, handling 10,000 reports a day |
 | [PRICING_SOURCES.md](PRICING_SOURCES.md) | Every price, its official source and the date checked |
 | [MODEL_TIERS.md](MODEL_TIERS.md) | How models are tiered per task, with benchmark sources |
 | [PROMPTS.md](PROMPTS.md) | The intake prompt, validation and what failed in testing |

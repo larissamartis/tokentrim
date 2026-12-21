@@ -66,17 +66,17 @@ flowchart LR
 
 **Hard limits:** 5 AI calls per IP per 10 minutes and 20 per day; 30 report saves per IP per hour; 5 lead submissions per IP per hour; LLM spend capped at $1/day by default (`LLM_DAILY_CAP_USD`, clamped to a maximum of $5). The Gemini key has no billing attached, so Google's free quota is a second stop. If the database is missing, the AI switches off rather than run uncapped.
 
-## Scaling to 10,000 users a day
+## Handling 10,000 reports a day
 
 What already scales:
 - **Estimates cost nothing**, because the engine runs on the user's device. 10,000 or 1,000,000 estimates a day make no difference to the server.
 - The landing page is fully static and served from Vercel's CDN.
 
 What would need to change, in order:
-1. **The AI budget.** If 30% of 10,000 visitors used the AI box, that's 3,000 calls a day. At Flash-Lite prices that's still roughly $10–20/day in the worst case, more than the $5 ceiling. Steps: enable billing with a monthly budget alert, cache answers for identical descriptions, and show the AI box to people who haven't filled the form rather than to everyone.
+1. **The AI budget.** At 10,000 reports a day, if 30% start from the AI box, that's 3,000 calls a day. At Flash-Lite prices that's still roughly $10–20/day in the worst case, more than the $5 ceiling. Steps: enable billing with a monthly budget alert, cache answers for identical descriptions, and show the AI box to people who haven't filled the form rather than to everyone.
 2. **The rate-limit table** gains a row per IP per window and is never cleaned up. Add a scheduled job (Supabase `pg_cron`) to delete rows older than a day, or move rate limiting to Redis (e.g. Upstash).
 3. **Email.** Resend's free plan has a small daily limit and needs a verified domain to send to anyone but the owner. Verify a domain and move to a paid plan.
-4. **Database size.** Each saved report is a few KB. The free Supabase plan's storage would last a long time at a realistic share rate, but reports would need an expiry policy or a paid plan eventually.
+4. **Database size.** Each saved report is a few KB, so 10,000 a day is tens of MB a day. The free Supabase plan's storage would last a long time at a realistic share rate, but reports would need an expiry policy or a paid plan eventually.
 5. **Abuse at scale.** The honeypot and per-IP limits stop casual bots. At 10k/day I'd add Vercel's bot protection or a CAPTCHA only on the lead form.
 
 ## Known limitations
